@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pura Network — Vendor Onboarding</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #F5F0E8;
+    --warm-white: #FDFAF5;
+    --forest: #2C4A3E;
+    --moss: #4A7C59;
+    --terracotta: #C4623A;
+    --gold: #D4A853;
+    --sand: #E8D5B0;
+    --text: #1A2E26;
+    --muted: #6B8C7A;
+    --border: rgba(44,74,62,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background-color: var(--cream);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #formPage {
+    position: relative; z-index: 1;
+    max-width: 800px; margin: 0 auto;
+    padding: 60px 24px 100px;
+  }
+
+  #resultsPage {
+    display: none; position: relative; z-index: 1;
+    max-width: 860px; margin: 0 auto;
+    padding: 60px 24px 100px;
+    animation: fadeUp 0.7s ease both;
+  }
+
+  /* PROCESSING OVERLAY */
+  #processingOverlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(28,46,38,0.93);
+    z-index: 100; align-items: center;
+    justify-content: center; flex-direction: column; gap: 28px;
+  }
+  #processingOverlay.active { display: flex; }
+
+  .processing-logo { font-family: 'Playfair Display', serif; font-size: 22px; color: var(--sand); }
+
+  .processing-steps { display: flex; flex-direction: column; gap: 14px; width: 320px; }
+
+  .proc-step { display: flex; align-items: center; gap: 14px; font-size: 14px; color: rgba(232,213,176,0.35); transition: color 0.4s; }
+  .proc-step.active { color: var(--sand); }
+  .proc-step.done { color: var(--moss); }
+
+  .proc-icon {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 1.5px solid rgba(232,213,176,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; transition: all 0.4s; flex-shrink: 0;
+  }
+  .proc-step.active .proc-icon { border-color: var(--gold); background: rgba(212,168,83,0.15); animation: spin 1s linear infinite; }
+  .proc-step.done .proc-icon { border-color: var(--moss); background: rgba(74,124,89,0.2); animation: none; }
+
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* HEADER */
+  .header { text-align: center; margin-bottom: 64px; animation: fadeUp 0.8s ease both; }
+  .brand-bar { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 28px; }
+  .brand-logo { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 600; color: var(--forest); }
+  .brand-dot { width: 5px; height: 5px; background: var(--terracotta); border-radius: 50%; }
+  .brand-tag { font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--terracotta); }
+  .header h1 { font-family: 'Playfair Display', serif; font-size: clamp(2rem, 5vw, 3rem); font-weight: 600; color: var(--forest); line-height: 1.2; margin-bottom: 16px; }
+  .header h1 em { color: var(--terracotta); font-style: italic; }
+  .header p { font-size: 15px; color: var(--muted); max-width: 520px; margin: 0 auto; }
+  .divider { width: 48px; height: 2px; background: linear-gradient(90deg, var(--terracotta), var(--gold)); margin: 24px auto; border-radius: 2px; }
+
+  /* CATEGORY PICKER */
+  .category-picker { margin-bottom: 52px; animation: fadeUp 0.6s ease 0.1s both; }
+  .category-picker-title { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--forest); font-weight: 600; text-align: center; margin-bottom: 8px; }
+  .category-picker-sub { text-align: center; font-size: 13px; color: var(--muted); font-style: italic; margin-bottom: 24px; }
+  .category-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+  .cat-card { position: relative; background: var(--warm-white); border: 1.5px solid var(--border); border-radius: 14px; padding: 20px 14px 16px; cursor: pointer; transition: all 0.2s; text-align: center; }
+  .cat-card:hover { border-color: var(--moss); background: rgba(74,124,89,0.04); transform: translateY(-2px); }
+  .cat-card input[type="checkbox"] { position: absolute; opacity: 0; pointer-events: none; }
+  .cat-card.selected { border-color: var(--terracotta); background: rgba(196,98,58,0.06); }
+  .cat-card.selected .cat-check { opacity: 1; }
+  .cat-icon { font-size: 28px; display: block; margin-bottom: 8px; }
+  .cat-name { font-size: 13px; font-weight: 500; color: var(--text); line-height: 1.3; }
+  .cat-examples { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+  .cat-check { position: absolute; top: 10px; right: 10px; width: 18px; height: 18px; background: var(--terracotta); border-radius: 50%; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s; font-size: 10px; color: white; }
+
+  /* SECTIONS */
+  .section { margin-bottom: 52px; animation: fadeUp 0.6s ease both; }
+  .section-header { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .section-number { width: 36px; height: 36px; background: var(--forest); color: var(--cream); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; flex-shrink: 0; }
+  .section-title { font-family: 'Playfair Display', serif; font-size: 1.25rem; color: var(--forest); font-weight: 600; }
+  .section-subtitle { font-size: 13px; color: var(--muted); font-style: italic; margin-top: 2px; }
+
+  /* QUESTIONS */
+  .question { margin-bottom: 28px; }
+  .question label { display: block; font-size: 15px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+  .question .hint { font-size: 13px; color: var(--muted); margin-bottom: 10px; font-style: italic; }
+
+  input[type="text"], input[type="email"], input[type="tel"], input[type="url"], textarea, select {
+    width: 100%; background: var(--warm-white); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 16px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 300; color: var(--text);
+    transition: border-color 0.2s, box-shadow 0.2s; outline: none; -webkit-appearance: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--moss); box-shadow: 0 0 0 3px rgba(74,124,89,0.1); }
+  textarea { min-height: 90px; resize: vertical; }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236B8C7A' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 38px; cursor: pointer; }
+
+  .options-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+  .option-label { display: flex; align-items: flex-start; gap: 10px; background: var(--warm-white); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; cursor: pointer; font-size: 13.5px; line-height: 1.4; transition: all 0.2s; }
+  .option-label:hover { border-color: var(--moss); background: rgba(74,124,89,0.04); }
+  .option-label input { width: auto; border: none; padding: 0; margin-top: 2px; accent-color: var(--terracotta); flex-shrink: 0; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  .insight-card { background: linear-gradient(135deg, rgba(44,74,62,0.06), rgba(212,168,83,0.08)); border: 1px solid rgba(44,74,62,0.15); border-left: 3px solid var(--terracotta); border-radius: 10px; padding: 16px 20px; margin-bottom: 28px; font-size: 14px; color: var(--forest); font-style: italic; }
+
+  .location-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+  .loc-label { display: flex; align-items: center; gap: 10px; background: var(--warm-white); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; cursor: pointer; font-size: 13.5px; transition: all 0.2s; }
+  .loc-label:hover { border-color: var(--moss); background: rgba(74,124,89,0.04); }
+  .loc-label input { width: auto; border: none; padding: 0; accent-color: var(--terracotta); }
+  .loc-flag { font-size: 16px; }
+
+  /* CLOSING */
+  .closing { background: var(--forest); border-radius: 20px; padding: 52px 44px; text-align: center; color: var(--cream); margin-top: 64px; position: relative; overflow: hidden; }
+  .closing::before { content: ''; position: absolute; top: -60px; right: -60px; width: 220px; height: 220px; background: radial-gradient(circle, rgba(212,168,83,0.15), transparent 70%); border-radius: 50%; }
+  .closing::after { content: ''; position: absolute; bottom: -50px; left: -50px; width: 180px; height: 180px; background: radial-gradient(circle, rgba(196,98,58,0.12), transparent 70%); border-radius: 50%; }
+  .closing-content { position: relative; z-index: 1; }
+  .closing h2 { font-family: 'Playfair Display', serif; font-size: 1.8rem; color: var(--sand); margin-bottom: 16px; line-height: 1.3; }
+  .closing p { font-size: 15px; color: rgba(245,240,232,0.75); max-width: 520px; margin: 0 auto 28px; }
+  .deliverables { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 32px 0; text-align: left; }
+  .deliverable-item { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 16px 14px; }
+  .deliverable-item .icon { font-size: 20px; margin-bottom: 8px; display: block; }
+  .deliverable-item .title { font-size: 12.5px; font-weight: 500; color: var(--sand); margin-bottom: 4px; }
+  .deliverable-item .desc { font-size: 11.5px; color: rgba(245,240,232,0.5); line-height: 1.4; }
+  .closing-tagline { font-family: 'Playfair Display', serif; font-size: 1.1rem; font-style: italic; color: var(--gold); margin-top: 28px; }
+
+  .submit-btn { display: inline-block; margin-top: 28px; background: linear-gradient(135deg, var(--terracotta), #D4784A); color: white; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500; padding: 14px 44px; border: none; border-radius: 100px; cursor: pointer; letter-spacing: 0.03em; transition: transform 0.2s, box-shadow 0.2s; }
+  .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(196,98,58,0.35); }
+  .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  /* RESULTS PAGE */
+  .results-header { text-align: center; margin-bottom: 52px; }
+  .success-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(74,124,89,0.12); border: 1px solid rgba(74,124,89,0.3); color: var(--moss); font-size: 12px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; padding: 7px 16px; border-radius: 100px; margin-bottom: 24px; }
+  .results-header h1 { font-family: 'Playfair Display', serif; font-size: clamp(1.8rem, 4vw, 2.6rem); color: var(--forest); line-height: 1.2; margin-bottom: 14px; }
+  .results-header h1 em { color: var(--terracotta); font-style: italic; }
+  .results-header p { font-size: 15px; color: var(--muted); max-width: 500px; margin: 0 auto; }
+
+  .package-hero { background: var(--forest); border-radius: 20px; padding: 40px 44px; margin-bottom: 32px; position: relative; overflow: hidden; }
+  .package-hero::before { content: ''; position: absolute; top: -80px; right: -80px; width: 280px; height: 280px; background: radial-gradient(circle, rgba(212,168,83,0.18), transparent 70%); border-radius: 50%; }
+  .package-hero-content { position: relative; z-index: 1; }
+  .pkg-label { font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
+  .pkg-name { font-family: 'Playfair Display', serif; font-size: 2rem; color: var(--sand); font-weight: 600; margin-bottom: 16px; }
+  .pkg-reasoning { font-size: 14px; color: rgba(232,213,176,0.7); line-height: 1.7; margin-bottom: 28px; max-width: 600px; }
+  .pkg-includes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .pkg-include-item { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--sand); }
+  .pkg-include-item::before { content: '✓'; color: var(--moss); font-weight: 600; font-size: 13px; flex-shrink: 0; }
+
+  .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .results-grid.full { grid-template-columns: 1fr; }
+
+  .content-block { background: var(--warm-white); border: 1px solid var(--border); border-radius: 14px; padding: 22px 24px; position: relative; }
+  .cb-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.15em; color: var(--terracotta); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .cb-ready-badge { background: rgba(74,124,89,0.1); color: var(--moss); font-size: 9px; padding: 2px 8px; border-radius: 100px; letter-spacing: 0.08em; }
+  .cb-value { font-size: 14px; color: var(--text); line-height: 1.65; font-weight: 300; }
+  .cb-value strong { color: var(--forest); font-weight: 500; }
+
+  .copy-btn { position: absolute; top: 16px; right: 16px; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 11px; color: var(--muted); cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
+  .copy-btn:hover { background: var(--forest); color: var(--sand); border-color: var(--forest); }
+  .copy-btn.copied { background: var(--moss); color: white; border-color: var(--moss); }
+
+  .tags-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .tag { background: rgba(44,74,62,0.08); border: 1px solid rgba(44,74,62,0.15); color: var(--forest); font-size: 12px; padding: 4px 12px; border-radius: 100px; }
+
+  .results-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 48px; }
+  .action-btn { padding: 13px 28px; border-radius: 100px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; border: none; letter-spacing: 0.02em; }
+  .action-btn.primary { background: linear-gradient(135deg, var(--terracotta), #D4784A); color: white; }
+  .action-btn.primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(196,98,58,0.3); }
+  .action-btn.secondary { background: var(--warm-white); border: 1.5px solid var(--border); color: var(--forest); }
+  .action-btn.secondary:hover { border-color: var(--forest); background: var(--forest); color: var(--sand); }
+  .action-btn.ghost { background: transparent; border: 1.5px solid rgba(44,74,62,0.25); color: var(--muted); }
+  .action-btn.ghost:hover { color: var(--forest); border-color: var(--forest); }
+
+  .next-steps { background: linear-gradient(135deg, rgba(44,74,62,0.05), rgba(212,168,83,0.07)); border: 1px solid var(--border); border-radius: 16px; padding: 28px 32px; margin-top: 32px; }
+  .next-steps h3 { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--forest); margin-bottom: 20px; }
+  .steps-list { display: flex; flex-direction: column; gap: 14px; }
+  .step-item { display: flex; align-items: flex-start; gap: 14px; }
+  .step-num { width: 26px; height: 26px; background: var(--forest); color: var(--cream); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; flex-shrink: 0; margin-top: 1px; }
+  .step-text { font-size: 14px; color: var(--text); line-height: 1.5; }
+  .step-text strong { color: var(--forest); font-weight: 500; }
+
+  @media (max-width: 600px) {
+    #formPage, #resultsPage { padding: 40px 16px 80px; }
+    .category-grid { grid-template-columns: repeat(2, 1fr); }
+    .closing { padding: 36px 20px; }
+    .two-col, .results-grid { grid-template-columns: 1fr; }
+    .deliverables { grid-template-columns: 1fr 1fr; }
+    .pkg-includes { grid-template-columns: 1fr; }
+    .package-hero { padding: 28px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- PROCESSING OVERLAY -->
+<div id="processingOverlay">
+  <div class="processing-logo">🌿 Pura Network</div>
+  <div class="processing-steps">
+    <div class="proc-step" id="step1"><div class="proc-icon">◌</div><span>Reading your answers...</span></div>
+    <div class="proc-step" id="step2"><div class="proc-icon">◌</div><span>Analyzing business profile...</span></div>
+    <div class="proc-step" id="step3"><div class="proc-icon">◌</div><span>Selecting best package...</span></div>
+    <div class="proc-step" id="step4"><div class="proc-icon">◌</div><span>Writing listing content...</span></div>
+    <div class="proc-step" id="step5"><div class="proc-icon">◌</div><span>Preparing dashboard data...</span></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     FORM PAGE
+════════════════════════════════════ -->
+<div id="formPage">
+
+  <div class="header">
+    <div class="brand-bar">
+      <span class="brand-logo">🌿 Pura Network</span>
+      <div class="brand-dot"></div>
+      <span class="brand-tag">Vendor Onboarding</span>
+    </div>
+    <h1>Let's grow your business<br><em>together.</em></h1>
+    <div class="divider"></div>
+    <p>Answer a few questions and we'll design a personalized growth plan — visibility, customers, and a system that works for you.</p>
+  </div>
+
+  <!-- CATEGORY -->
+  <div class="category-picker">
+    <div class="category-picker-title">What type of business do you have?</div>
+    <div class="category-picker-sub">Select all that apply — we'll tailor everything to your category.</div>
+    <div class="category-grid">
+      <label class="cat-card" onclick="toggleCat(this)"><input type="checkbox" name="category" value="Eat & Drink"><div class="cat-check">✓</div><span class="cat-icon">🍽️</span><div class="cat-name">Eat & Drink</div><div class="cat-examples">Restaurant, café, bakery, bar, juice bar, food truck, catering</div></label>
+      <label class="cat-card" onclick="toggleCat(this)"><input type="checkbox" name="category" value="Health & Beauty"><div class="cat-check">✓</div><span class="cat-icon">💆</span><div class="cat-name">Health & Beauty</div><div class="cat-examples">Spa, massage, salon, barbershop, wellness, holistic therapy</div></label>
+      <label class="cat-card" onclick="toggleCat(this)"><input type="checkbox" name="category" value="Sport & Fitness"><div class="cat-check">✓</div><span class="cat-icon">🏄</span><div class="cat-name">Sport & Fitness</div><div class="cat-examples">Yoga, gym, surf school, paddleboard, cycling, martial arts</div></label>
+      <label class="cat-card" onclick="toggleCat(this)"><input type="checkbox" name="category" value="Services"><div class="cat-check">✓</div><span class="cat-icon">🛠️</span><div class="cat-name">Services</div><div class="cat-examples">Rentals, tours, transport, tech, photography, real estate, property management</div></label>
+      <label class="cat-card" onclick="toggleCat(this)"><input type="checkbox" name="category" value="Home"><div class="cat-check">✓</div><span class="cat-icon">🏡</span><div class="cat-name">Home</div><div class="cat-examples">Airbnb, vacation rental, furniture, interior design, construction, cleaning</div></label>
+      <label class="cat-card" onclick="toggleCat(this)"><input type="checkbox" name="category" value="Kids"><div class="cat-check">✓</div><span class="cat-icon">🧒</span><div class="cat-name">Kids</div><div class="cat-examples">Classes, camps, swim lessons, childcare, tutoring, family activities</div></label>
+    </div>
+  </div>
+
+  <!-- S1 -->
+  <div class="section">
+    <div class="section-header"><div class="section-number">1</div><div><div class="section-title">Basic Information</div><div class="section-subtitle">Let's start with the essentials.</div></div></div>
+    <div class="question"><label>Business name</label><input type="text" id="f_name" placeholder="The name as it appears or will appear publicly"></div>
+    <div class="two-col">
+      <div class="question"><label>Your name</label><input type="text" id="f_owner" placeholder="Owner or main contact"></div>
+      <div class="question"><label>Your role</label><select id="f_role"><option value="" disabled selected>Select your role</option><option>Owner</option><option>Co-owner</option><option>Manager</option><option>Marketing contact</option><option>Other</option></select></div>
+    </div>
+    <div class="two-col">
+      <div class="question"><label>WhatsApp / Phone</label><input type="tel" id="f_whatsapp" placeholder="+506 ..."></div>
+      <div class="question"><label>Email</label><input type="email" id="f_email" placeholder="For your growth plan"></div>
+    </div>
+    <div class="question">
+      <label>Where is your business located?</label>
+      <div class="hint">Select your area — or choose the one closest to you.</div>
+      <div class="location-grid">
+        <label class="loc-label"><input type="radio" name="location" value="Tamarindo"> <span class="loc-flag">📍</span> Tamarindo</label>
+        <label class="loc-label"><input type="radio" name="location" value="Nosara"> <span class="loc-flag">📍</span> Nosara</label>
+        <label class="loc-label"><input type="radio" name="location" value="Sámara"> <span class="loc-flag">📍</span> Sámara</label>
+        <label class="loc-label"><input type="radio" name="location" value="Santa Teresa"> <span class="loc-flag">📍</span> Santa Teresa</label>
+        <label class="loc-label"><input type="radio" name="location" value="Playa Flamingo"> <span class="loc-flag">📍</span> Playa Flamingo</label>
+        <label class="loc-label"><input type="radio" name="location" value="Playa Potrero"> <span class="loc-flag">📍</span> Playa Potrero</label>
+        <label class="loc-label"><input type="radio" name="location" value="Playa Junquillal"> <span class="loc-flag">📍</span> Playa Junquillal</label>
+        <label class="loc-label"><input type="radio" name="location" value="San Juanillo"> <span class="loc-flag">📍</span> San Juanillo</label>
+        <label class="loc-label"><input type="radio" name="location" value="Ostional"> <span class="loc-flag">📍</span> Ostional</label>
+        <label class="loc-label"><input type="radio" name="location" value="Garza"> <span class="loc-flag">📍</span> Garza</label>
+        <label class="loc-label"><input type="radio" name="location" value="Playa Negra"> <span class="loc-flag">📍</span> Playa Negra</label>
+        <label class="loc-label"><input type="radio" name="location" value="Other in Guanacaste"> <span class="loc-flag">📍</span> Other in Guanacaste</label>
+      </div>
+    </div>
+    <div class="question"><label>Exact address or reference point <span style="font-weight:300;color:var(--muted)">(optional)</span></label><input type="text" id="f_address" placeholder="e.g. Frente al campo de fútbol, 200m south of the main road..."></div>
+    <div class="question"><label>How long have you been operating?</label><div class="options-grid"><label class="option-label"><input type="radio" name="age" value="Just opening soon"> Just opening soon</label><label class="option-label"><input type="radio" name="age" value="Less than 1 year"> Less than 1 year</label><label class="option-label"><input type="radio" name="age" value="1–3 years"> 1–3 years</label><label class="option-label"><input type="radio" name="age" value="More than 3 years"> More than 3 years</label></div></div>
+  </div>
+
+  <!-- S2 -->
+  <div class="section">
+    <div class="section-header"><div class="section-number">2</div><div><div class="section-title">Concept & Vision</div><div class="section-subtitle">What are you really building here?</div></div></div>
+    <div class="insight-card">💡 This part matters most. The clearer your vision, the better we can position your listing on Pura Network — and in people's minds.</div>
+    <div class="question"><label>Describe your business in 2–3 sentences</label><div class="hint">[ As if explaining to a tourist who just arrived in Costa Rica ]</div><textarea id="f_description" placeholder="We offer... Our customers come to us for... What makes us different is..."></textarea></div>
+    <div class="question"><label>What feeling do you want people to have?</label><div class="options-grid"><label class="option-label"><input type="checkbox" name="feeling" value="Relaxed & at home"> Relaxed & at home</label><label class="option-label"><input type="checkbox" name="feeling" value="Energized & social"> Energized & social</label><label class="option-label"><input type="checkbox" name="feeling" value="Healthy & rejuvenated"> Healthy & rejuvenated</label><label class="option-label"><input type="checkbox" name="feeling" value="Adventurous & active"> Adventurous & active</label><label class="option-label"><input type="checkbox" name="feeling" value="Pampered & taken care of"> Pampered & taken care of</label><label class="option-label"><input type="checkbox" name="feeling" value="Local & authentic"> Local & authentic</label></div></div>
+    <div class="question"><label>Where do you see this business in 2 years?</label><div class="hint">[ Think expansion, new services, events, partnerships ]</div><textarea id="f_vision" placeholder="We want to grow into..."></textarea></div>
+  </div>
+
+  <!-- S3 -->
+  <div class="section">
+    <div class="section-header"><div class="section-number">3</div><div><div class="section-title">Products & Services</div><div class="section-subtitle">What do you offer, and what keeps people coming back?</div></div></div>
+    <div class="question"><label>List your main products or services</label><div class="hint">[ Be specific — these become your listing highlights ]</div><textarea id="f_services" placeholder="e.g. 60-min deep tissue massage, surf lessons for beginners, fresh sourdough bread..."></textarea></div>
+    <div class="question"><label>Your best-seller</label><textarea id="f_bestseller" placeholder="The one thing customers rave about or ask for by name..."></textarea></div>
+    <div class="question"><label>What's your pricing range?</label><div class="options-grid"><label class="option-label"><input type="radio" name="price_range" value="Budget-friendly (under $10)"> Budget-friendly (under $10)</label><label class="option-label"><input type="radio" name="price_range" value="Mid-range ($10–$50)"> Mid-range ($10–$50)</label><label class="option-label"><input type="radio" name="price_range" value="Premium ($50–$150)"> Premium ($50–$150)</label><label class="option-label"><input type="radio" name="price_range" value="High-end ($150+)"> High-end ($150+)</label><label class="option-label"><input type="radio" name="price_range" value="Varies by service"> Varies by service</label></div></div>
+    <div class="question"><label>Operating hours</label><input type="text" id="f_hours" placeholder="e.g. Mon–Sat 7am–6pm, closed Sundays"></div>
+    <div class="question"><label>Do you offer online booking or reservations?</label><div class="options-grid"><label class="option-label"><input type="radio" name="booking" value="Yes, we have a system"> Yes, we have a system</label><label class="option-label"><input type="radio" name="booking" value="Via WhatsApp only"> Via WhatsApp only</label><label class="option-label"><input type="radio" name="booking" value="Walk-in only for now"> Walk-in only for now</label><label class="option-label"><input type="radio" name="booking" value="Not yet but interested"> Not yet but interested</label></div></div>
+  </div>
+
+  <!-- S4 -->
+  <div class="section">
+    <div class="section-header"><div class="section-number">4</div><div><div class="section-title">What Makes You Special</div><div class="section-subtitle">This is what your listing story will be built around.</div></div></div>
+    <div class="question"><label>What do customers say they love most?</label><div class="hint">[ Exact words they use — honest compliments that repeat ]</div><textarea id="f_love" placeholder="They always say... People keep coming back because..."></textarea></div>
+    <div class="question"><label>What do you do that competitors don't or can't?</label><textarea id="f_unique" placeholder="Something unique about your approach, quality, or team..."></textarea></div>
+    <div class="question"><label>Anything local, handmade, or tradition-inspired?</label><textarea id="f_local" placeholder="Local ingredients, family recipe, traditional technique..."></textarea></div>
+  </div>
+
+  <!-- S5 -->
+  <div class="section">
+    <div class="section-header"><div class="section-number">5</div><div><div class="section-title">Location & Traffic Flow</div><div class="section-subtitle">How people find you — and how to bring in more.</div></div></div>
+    <div class="question"><label>Who passes through your area on a typical day?</label><div class="options-grid"><label class="option-label"><input type="checkbox" name="traffic" value="Local residents"> Local residents</label><label class="option-label"><input type="checkbox" name="traffic" value="Surfers & beach travelers"> Surfers & beach travelers</label><label class="option-label"><input type="checkbox" name="traffic" value="Airbnb / vacation rental guests"> Airbnb guests</label><label class="option-label"><input type="checkbox" name="traffic" value="International tourists"> International tourists</label><label class="option-label"><input type="checkbox" name="traffic" value="Digital nomads & remote workers"> Digital nomads</label><label class="option-label"><input type="checkbox" name="traffic" value="Families on holiday"> Families on holiday</label><label class="option-label"><input type="checkbox" name="traffic" value="Expats living in the area"> Expats in the area</label><label class="option-label"><input type="checkbox" name="traffic" value="Day-trippers from other areas"> Day-trippers</label></div></div>
+    <div class="two-col"><div class="question"><label>Busiest hours / days</label><input type="text" id="f_busy" placeholder="e.g. Mornings & weekends"></div><div class="question"><label>Slowest hours / days</label><input type="text" id="f_slow" placeholder="e.g. Weekday afternoons"></div></div>
+    <div class="question"><label>How do most new customers find you now?</label><div class="options-grid"><label class="option-label"><input type="checkbox" name="discovery" value="Word of mouth"> Word of mouth</label><label class="option-label"><input type="checkbox" name="discovery" value="Walking or driving by"> Walking or driving by</label><label class="option-label"><input type="checkbox" name="discovery" value="Google Maps"> Google Maps</label><label class="option-label"><input type="checkbox" name="discovery" value="Instagram or Facebook"> Instagram or Facebook</label><label class="option-label"><input type="checkbox" name="discovery" value="Airbnb host recommendations"> Airbnb recommendations</label><label class="option-label"><input type="checkbox" name="discovery" value="Other local businesses"> Other local businesses</label><label class="option-label"><input type="checkbox" name="discovery" value="Booking platforms"> Booking platforms</label><label class="option-label"><input type="checkbox" name="discovery" value="Visibility is the problem"> Visibility is the problem</label></div></div>
+  </div>
+
+  <!-- S6 -->
+  <div class="section">
+    <div class="section-header"><div class="section-number">6</div><div><div class="section-title">Community & Ecosystem</div><div class="section-subtitle">Where real growth happens.</div></div></div>
+    <div class="insight-card">🌴 Pura Network isn't just a listing directory. The businesses that grow fastest here are the ones that connect with each other — and with the community.</div>
+    <div class="question"><label>Do you already have regulars?</label><div class="options-grid"><label class="option-label"><input type="radio" name="regulars" value="Yes, quite a few"> Yes, quite a few</label><label class="option-label"><input type="radio" name="regulars" value="A handful"> A handful</label><label class="option-label"><input type="radio" name="regulars" value="Mostly visitors, not yet"> Mostly visitors, not yet</label><label class="option-label"><input type="radio" name="regulars" value="It varies by season"> It varies by season</label></div></div>
+    <div class="question"><label>Local businesses you collaborate with?</label><div class="hint">[ Surf schools, hotels, other food spots, Airbnb hosts ]</div><textarea id="f_collabs" placeholder="We're friends with... we sometimes recommend each other..."></textarea></div>
+    <div class="question"><label>Interested in Pura Network promotions targeting tourists from nearby areas?</label><div class="options-grid"><label class="option-label"><input type="radio" name="reach" value="Yes, absolutely"> Yes, absolutely</label><label class="option-label"><input type="radio" name="reach" value="Good idea, hadn't thought about it"> Good idea</label><label class="option-label"><input type="radio" name="reach" value="Maybe — depends on the plan"> Maybe</label><label class="option-label"><input type="radio" name="reach" value="I prefer local focus for now"> Local focus for now</label></div></div>
+  </div>
+
+  <!-- S7 -->
+  <div class="section">
+    <div class="section-header"><div class="section-number">7</div><div><div class="section-title">Growth Plans</div><div class="section-subtitle">Where is this business going?</div></div></div>
+    <div class="question"><label>Next expansion or improvement?</label><div class="options-grid"><label class="option-label"><input type="checkbox" name="expansion" value="More space or capacity"> More space</label><label class="option-label"><input type="checkbox" name="expansion" value="New products or services"> New products/services</label><label class="option-label"><input type="checkbox" name="expansion" value="More staff / team"> More staff</label><label class="option-label"><input type="checkbox" name="expansion" value="Online sales or delivery"> Online sales / delivery</label><label class="option-label"><input type="checkbox" name="expansion" value="Evening or weekend hours"> More hours</label><label class="option-label"><input type="checkbox" name="expansion" value="Events or experiences"> Events or experiences</label><label class="option-label"><input type="checkbox" name="expansion" value="Second location"> Second location</label><label class="option-label"><input type="checkbox" name="expansion" value="Not sure yet"> Not sure yet</label></div></div>
+    <div class="question"><label>Biggest thing slowing your growth?</label><div class="options-grid"><label class="option-label"><input type="radio" name="blocker" value="Not enough customers"> Not enough customers</label><label class="option-label"><input type="radio" name="blocker" value="Too much to manage alone"> Too much to manage alone</label><label class="option-label"><input type="radio" name="blocker" value="Low online visibility"> Low online visibility</label><label class="option-label"><input type="radio" name="blocker" value="No budget for marketing"> No budget for marketing</label><label class="option-label"><input type="radio" name="blocker" value="Seasonal ups and downs"> Seasonal ups and downs</label><label class="option-label"><input type="radio" name="blocker" value="Not sure where to start"> Not sure where to start</label></div></div>
+  </div>
+
+  <!-- S8 -->
+  <div class="section">
+    <div class="section-header"><div class="section-number">8</div><div><div class="section-title">Online Presence</div><div class="section-subtitle">What exists already, and what's missing.</div></div></div>
+    <div class="question"><label>Google Maps listing?</label><div class="options-grid"><label class="option-label"><input type="radio" name="gmaps" value="Yes, fully set up"> Yes, fully set up</label><label class="option-label"><input type="radio" name="gmaps" value="Yes, but outdated"> Yes, but outdated</label><label class="option-label"><input type="radio" name="gmaps" value="Not sure"> Not sure</label><label class="option-label"><input type="radio" name="gmaps" value="No, not yet"> No, not yet</label></div></div>
+    <div class="question"><label>Social media handles <span style="font-weight:300;color:var(--muted)">(leave blank if none)</span></label><input type="text" id="f_social" placeholder="Instagram: @yourbusiness  |  Facebook: ...  |  TikTok: ..."></div>
+    <div class="question"><label>Website?</label><div class="options-grid"><label class="option-label"><input type="radio" name="website" value="Yes"> Yes</label><label class="option-label"><input type="radio" name="website" value="No"> No</label><label class="option-label"><input type="radio" name="website" value="In progress"> In progress</label></div></div>
+    <div class="question"><label>Website URL <span style="font-weight:300;color:var(--muted)">(if you have one)</span></label><input type="url" id="f_website" placeholder="https://..."></div>
+    <div class="question"><label>How often do you post content online?</label><div class="options-grid"><label class="option-label"><input type="radio" name="posting" value="Almost never"> Almost never</label><label class="option-label"><input type="radio" name="posting" value="Occasionally"> Occasionally</label><label class="option-label"><input type="radio" name="posting" value="A few times a week"> A few times a week</label><label class="option-label"><input type="radio" name="posting" value="Almost daily"> Almost daily</label></div></div>
+  </div>
+
+  <!-- S9 -->
+  <div class="section">
+    <div class="section-header"><div class="section-number">9</div><div><div class="section-title">Reviews & Reputation</div><div class="section-subtitle">Online reviews are the new word-of-mouth.</div></div></div>
+    <div class="question"><label>How many Google reviews do you have?</label><div class="options-grid"><label class="option-label"><input type="radio" name="review_count" value="None"> None</label><label class="option-label"><input type="radio" name="review_count" value="1–5"> 1–5</label><label class="option-label"><input type="radio" name="review_count" value="6–20"> 6–20</label><label class="option-label"><input type="radio" name="review_count" value="More than 20"> More than 20</label><label class="option-label"><input type="radio" name="review_count" value="Don't have a listing"> Don't have a listing</label></div></div>
+    <div class="question"><label>Do you ask happy customers to leave a review?</label><div class="options-grid"><label class="option-label"><input type="radio" name="review_ask" value="Yes, regularly"> Yes, regularly</label><label class="option-label"><input type="radio" name="review_ask" value="Sometimes, but awkward"> Sometimes, but feels awkward</label><label class="option-label"><input type="radio" name="review_ask" value="Rarely"> Rarely</label><label class="option-label"><input type="radio" name="review_ask" value="Never thought about it"> Never thought about it</label></div></div>
+  </div>
+
+  <!-- S10 -->
+  <div class="section">
+    <div class="section-header"><div class="section-number">10</div><div><div class="section-title">Your Customers</div><div class="section-subtitle">Understanding who comes helps us attract more.</div></div></div>
+    <div class="question"><label>Who is your ideal customer?</label><div class="options-grid"><label class="option-label"><input type="checkbox" name="audience" value="Local Costa Rican families"> Local Tico families</label><label class="option-label"><input type="checkbox" name="audience" value="International tourists"> International tourists</label><label class="option-label"><input type="checkbox" name="audience" value="Digital nomads"> Digital nomads</label><label class="option-label"><input type="checkbox" name="audience" value="Surfers & adventure travelers"> Surfers & adventurers</label><label class="option-label"><input type="checkbox" name="audience" value="Airbnb guests nearby"> Airbnb guests</label><label class="option-label"><input type="checkbox" name="audience" value="Expats living in the area"> Expats</label><label class="option-label"><input type="checkbox" name="audience" value="Wellness / health-conscious people"> Wellness-focused</label><label class="option-label"><input type="checkbox" name="audience" value="All of the above"> All of the above</label></div></div>
+    <div class="question"><label>Customers usually come...</label><div class="options-grid"><label class="option-label"><input type="radio" name="group" value="Mostly solo"> Mostly solo</label><label class="option-label"><input type="radio" name="group" value="Couples"> Couples</label><label class="option-label"><input type="radio" name="group" value="Small groups (3–5)"> Small groups</label><label class="option-label"><input type="radio" name="group" value="Families with kids"> Families with kids</label><label class="option-label"><input type="radio" name="group" value="Mixed — all types"> Mixed</label></div></div>
+    <div class="question"><label>Things customers keep wanting that you don't offer yet?</label><textarea id="f_gaps" placeholder="Requests that come up often, gaps you've noticed..."></textarea></div>
+  </div>
+
+  <!-- S11 -->
+  <div class="section">
+    <div class="section-header"><div class="section-number">11</div><div><div class="section-title">Growth Tools & Automation</div><div class="section-subtitle">No tech knowledge needed — we handle all of it.</div></div></div>
+    <div class="insight-card">🔧 Pura Network isn't just a listing. It's a system that can run in the background while you focus on your customers.</div>
+    <div class="question"><label>Which would help most right now?</label><div class="options-grid"><label class="option-label"><input type="checkbox" name="tools" value="More visibility on Google Maps"> More Google Maps visibility</label><label class="option-label"><input type="checkbox" name="tools" value="A Pura Network listing that converts"> A converting Pura listing</label><label class="option-label"><input type="checkbox" name="tools" value="A simple website or landing page"> Website or landing page</label><label class="option-label"><input type="checkbox" name="tools" value="Automatic review collection"> Auto review collection</label><label class="option-label"><input type="checkbox" name="tools" value="Help creating social media content"> Social media content help</label><label class="option-label"><input type="checkbox" name="tools" value="Exposure to tourists in the area"> Tourist exposure</label><label class="option-label"><input type="checkbox" name="tools" value="A WhatsApp bot for questions & bookings"> WhatsApp bot</label><label class="option-label"><input type="checkbox" name="tools" value="A repeat customer / loyalty system"> Loyalty system</label></div></div>
+    <div class="question"><label>Tech comfort level?</label><div class="options-grid"><label class="option-label"><input type="radio" name="tech" value="WhatsApp is my main tool"> WhatsApp only</label><label class="option-label"><input type="radio" name="tech" value="I manage Instagram myself"> Manage Instagram myself</label><label class="option-label"><input type="radio" name="tech" value="Comfortable with basic apps"> Comfortable with apps</label><label class="option-label"><input type="radio" name="tech" value="Fairly tech-savvy"> Fairly tech-savvy</label></div></div>
+    <div class="question"><label>Interested in an AI assistant that answers customer questions 24/7?</label><div class="options-grid"><label class="option-label"><input type="radio" name="ai" value="Yes, that sounds great"> Yes, sounds great</label><label class="option-label"><input type="radio" name="ai" value="Maybe — tell me more first"> Maybe, tell me more</label><label class="option-label"><input type="radio" name="ai" value="Not a priority right now"> Not a priority</label><label class="option-label"><input type="radio" name="ai" value="Not interested"> Not interested</label></div></div>
+    <div class="question"><label>Monthly budget for growth tools?</label><div class="options-grid"><label class="option-label"><input type="radio" name="budget" value="$0 (just starting)"> $0 (just starting)</label><label class="option-label"><input type="radio" name="budget" value="$20–$50/month"> $20–$50/month</label><label class="option-label"><input type="radio" name="budget" value="$50–$150/month"> $50–$150/month</label><label class="option-label"><input type="radio" name="budget" value="$150+/month"> $150+/month</label><label class="option-label"><input type="radio" name="budget" value="Prefer to discuss"> Prefer to discuss</label></div></div>
+    <div class="question"><label>Anything else you'd like to share?</label><div class="hint">[ Your challenges, dreams, or anything we should know ]</div><textarea id="f_extra" placeholder="We're listening..."></textarea></div>
+  </div>
+
+  <!-- SUBMIT -->
+  <div class="closing">
+    <div class="closing-content">
+      <h2>Ready to build your growth plan?</h2>
+      <p>Hit the button below. Our AI will read your answers, recommend the right package, and generate everything you need to get listed — in under a minute.</p>
+      <div class="deliverables">
+        <div class="deliverable-item"><span class="icon">📍</span><div class="title">Google Maps Growth</div><div class="desc">Optimized listing, review system, local visibility</div></div>
+        <div class="deliverable-item"><span class="icon">🌿</span><div class="title">Pura Network Listing</div><div class="desc">In front of tourists, expats & locals daily</div></div>
+        <div class="deliverable-item"><span class="icon">🌐</span><div class="title">Website or Landing Page</div><div class="desc">Simple, beautiful, built for trust and discovery</div></div>
+        <div class="deliverable-item"><span class="icon">🤖</span><div class="title">AI Assistant (optional)</div><div class="desc">Answers questions, handles bookings 24/7</div></div>
+        <div class="deliverable-item"><span class="icon">🚶</span><div class="title">Customer Flow Strategy</div><div class="desc">Bring more people in — keep them returning</div></div>
+        <div class="deliverable-item"><span class="icon">🤝</span><div class="title">Network Connections</div><div class="desc">Co-promotions across the Nicoya Coast</div></div>
+      </div>
+      <div class="closing-tagline">"Built for real places. Built to grow."<br>— Pura Network</div>
+      <button class="submit-btn" id="submitBtn" onclick="submitForm()">Analyze My Business & Get My Plan →</button>
+    </div>
+  </div>
+
+</div><!-- end formPage -->
+
+
+<!-- ════════════════════════════════════
+     RESULTS PAGE
+════════════════════════════════════ -->
+<div id="resultsPage">
+  <div class="results-header">
+    <div class="brand-bar" style="margin-bottom:20px"><span class="brand-logo">🌿 Pura Network</span><div class="brand-dot"></div><span class="brand-tag">Your Growth Plan</span></div>
+    <div class="success-badge">✓ Analysis complete</div>
+    <h1>Your plan is <em>ready.</em></h1>
+    <div class="divider"></div>
+    <p id="results-intro">Here's what we recommend for your business.</p>
+  </div>
+
+  <div class="package-hero">
+    <div class="package-hero-content">
+      <div class="pkg-label">Recommended Package</div>
+      <div class="pkg-name" id="pkgName">—</div>
+      <div class="pkg-reasoning" id="pkgReasoning">—</div>
+      <div class="pkg-includes" id="pkgIncludes"></div>
+    </div>
+  </div>
+
+  <div class="results-grid">
+    <div class="content-block"><div class="cb-label">Listing Title <span class="cb-ready-badge">Dashboard-ready</span></div><button class="copy-btn" onclick="copyBlock(this,'val-title')">Copy</button><div class="cb-value" id="val-title">—</div></div>
+    <div class="content-block"><div class="cb-label">Category & Location <span class="cb-ready-badge">Dashboard-ready</span></div><div class="cb-value" id="val-cat-loc">—</div></div>
+  </div>
+
+  <div class="results-grid full">
+    <div class="content-block"><div class="cb-label">Short Description <span class="cb-ready-badge">Dashboard-ready</span></div><button class="copy-btn" onclick="copyBlock(this,'val-short')">Copy</button><div class="cb-value" id="val-short">—</div></div>
+  </div>
+
+  <div class="results-grid full">
+    <div class="content-block"><div class="cb-label">Full Listing Description <span class="cb-ready-badge">Dashboard-ready</span></div><button class="copy-btn" onclick="copyBlock(this,'val-full')">Copy</button><div class="cb-value" id="val-full">—</div></div>
+  </div>
+
+  <div class="results-grid">
+    <div class="content-block"><div class="cb-label">Search Tags <span class="cb-ready-badge">Dashboard-ready</span></div><div class="tags-wrap" id="val-tags"></div></div>
+    <div class="content-block"><div class="cb-label">Price Range & Hours</div><div class="cb-value" id="val-price-hours">—</div></div>
+  </div>
+
+  <div class="results-grid full">
+    <div class="content-block"><div class="cb-label">Growth Strategy Notes</div><button class="copy-btn" onclick="copyBlock(this,'val-strategy')">Copy</button><div class="cb-value" id="val-strategy">—</div></div>
+  </div>
+
+  <div class="next-steps">
+    <h3>What happens next</h3>
+    <div class="steps-list" id="nextStepsList"></div>
+  </div>
+
+  <div class="results-actions">
+    <button class="action-btn primary" onclick="downloadDashboard()">📋 Download Dashboard Data</button>
+    <button class="action-btn secondary" onclick="window.open('https://pura.network/become-vendor/','_blank')">🌿 Go to Pura Network</button>
+    <button class="action-btn ghost" onclick="startOver()">← Start Over</button>
+  </div>
+</div>
+
+
+<script>
+// ── CONFIG — change this to your domain in production ──────────────────
+const API_URL = window.location.hostname === 'localhost'
+  ? 'http://localhost:3000/analyze'
+  : '/analyze';   // same-origin on pura.network
+
+// ── FORM HELPERS ───────────────────────────────────────────────────────
+function toggleCat(card) {
+  const cb = card.querySelector('input[type="checkbox"]');
+  setTimeout(() => card.classList.toggle('selected', cb.checked), 0);
+}
+function getChecked(name) { return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value); }
+function getRadio(name) { const el = document.querySelector(`input[name="${name}"]:checked`); return el ? el.value : ''; }
+function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+
+function collectFormData() {
+  return {
+    category:     getChecked('category').join(', '),
+    name:         val('f_name'),
+    owner:        val('f_owner'),
+    role:         val('f_role'),
+    whatsapp:     val('f_whatsapp'),
+    email:        val('f_email'),
+    location:     getRadio('location'),
+    address:      val('f_address'),
+    age:          getRadio('age'),
+    description:  val('f_description'),
+    feeling:      getChecked('feeling').join(', '),
+    vision:       val('f_vision'),
+    services:     val('f_services'),
+    bestseller:   val('f_bestseller'),
+    price_range:  getRadio('price_range'),
+    hours:        val('f_hours'),
+    booking:      getRadio('booking'),
+    love:         val('f_love'),
+    unique:       val('f_unique'),
+    local:        val('f_local'),
+    traffic:      getChecked('traffic').join(', '),
+    busy:         val('f_busy'),
+    slow:         val('f_slow'),
+    discovery:    getChecked('discovery').join(', '),
+    regulars:     getRadio('regulars'),
+    collabs:      val('f_collabs'),
+    reach:        getRadio('reach'),
+    expansion:    getChecked('expansion').join(', '),
+    blocker:      getRadio('blocker'),
+    gmaps:        getRadio('gmaps'),
+    social:       val('f_social'),
+    website:      getRadio('website'),
+    website_url:  val('f_website'),
+    posting:      getRadio('posting'),
+    review_count: getRadio('review_count'),
+    review_ask:   getRadio('review_ask'),
+    audience:     getChecked('audience').join(', '),
+    group:        getRadio('group'),
+    gaps:         val('f_gaps'),
+    tools:        getChecked('tools').join(', '),
+    tech:         getRadio('tech'),
+    ai_interest:  getRadio('ai'),
+    budget:       getRadio('budget'),
+    extra:        val('f_extra')
+  };
+}
+
+// ── SUBMIT ─────────────────────────────────────────────────────────────
+let lastFormData = null;
+let lastResult = null;
+
+async function submitForm() {
+  const data = collectFormData();
+  if (!data.name && !data.description && !data.services) {
+    alert('Please fill in at least your business name and a brief description before submitting.');
+    return;
+  }
+
+  lastFormData = data;
+  document.getElementById('submitBtn').disabled = true;
+  showProcessing();
+
+  try {
+    animateSteps(); // run animation in parallel
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Server error ${res.status}`);
+    }
+
+    const result = await res.json();
+    lastResult = result;
+    hideProcessing();
+    renderResults(result, data);
+
+  } catch(e) {
+    hideProcessing();
+    alert('Something went wrong: ' + e.message);
+    console.error(e);
+  }
+
+  document.getElementById('submitBtn').disabled = false;
+}
+
+// ── PROCESSING ANIMATION ───────────────────────────────────────────────
+function showProcessing() { document.getElementById('processingOverlay').classList.add('active'); }
+
+function hideProcessing() {
+  document.getElementById('processingOverlay').classList.remove('active');
+  ['step1','step2','step3','step4','step5'].forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.remove('active','done');
+    el.querySelector('.proc-icon').textContent = '◌';
+  });
+}
+
+async function animateSteps() {
+  const steps = ['step1','step2','step3','step4','step5'];
+  const delays = [500, 700, 600, 900, 500];
+  for (let i = 0; i < steps.length; i++) {
+    const el = document.getElementById(steps[i]);
+    el.classList.add('active');
+    await sleep(delays[i]);
+    if (i < steps.length - 1) {
+      el.classList.remove('active');
+      el.classList.add('done');
+      el.querySelector('.proc-icon').textContent = '✓';
+    }
+  }
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ── RENDER RESULTS ─────────────────────────────────────────────────────
+function renderResults(r, data) {
+  document.getElementById('pkgName').textContent = (r.packageName || 'Starter') + ' Package';
+  document.getElementById('pkgReasoning').textContent = r.packageReasoning || '';
+  document.getElementById('pkgIncludes').innerHTML = (r.packageIncludes || []).map(item => `<div class="pkg-include-item">${item}</div>`).join('');
+
+  setText('val-title', r.listingTitle);
+  setText('val-cat-loc', `<strong>Category:</strong> ${r.categoryMatch || data.category}<br><strong>Location:</strong> ${data.location}${data.address ? ' — ' + data.address : ''}`);
+  setText('val-short', r.shortDescription);
+  setText('val-full', (r.fullDescription || '').replace(/\n/g, '<br>'));
+  setText('val-price-hours', `<strong>Price:</strong> ${r.priceRange || data.price_range || '—'}<br><strong>Hours:</strong> ${r.hours || data.hours || '—'}`);
+  setText('val-strategy', (r.growthStrategy || '').replace(/\n/g, '<br>'));
+
+  document.getElementById('val-tags').innerHTML = (r.tags || []).map(t => `<span class="tag">${t}</span>`).join('');
+  document.getElementById('nextStepsList').innerHTML = (r.nextSteps || []).map((s, i) => `<div class="step-item"><div class="step-num">${i+1}</div><div class="step-text"><strong>${s.step}</strong> — ${s.detail}</div></div>`).join('');
+  document.getElementById('results-intro').textContent = `Here's what we recommend for ${data.name || 'your business'} — based on everything you shared.`;
+
+  document.getElementById('formPage').style.display = 'none';
+  document.getElementById('resultsPage').style.display = 'block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setText(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html || '—'; }
+
+// ── COPY ───────────────────────────────────────────────────────────────
+function copyBlock(btn, targetId) {
+  const text = document.getElementById(targetId)?.innerText || '';
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = '✓ Copied'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+// ── DOWNLOAD ───────────────────────────────────────────────────────────
+function downloadDashboard() {
+  if (!lastResult || !lastFormData) return;
+  const r = lastResult; const d = lastFormData;
+  const text = `PURA NETWORK — VENDOR DASHBOARD DATA\nGenerated: ${new Date().toLocaleString()}\n${'═'.repeat(54)}\n\nBUSINESS: ${d.name}\nOWNER: ${d.owner} (${d.role})\nWHATSAPP: ${d.whatsapp}\nEMAIL: ${d.email}\n\n${'─'.repeat(54)}\nLISTING SETUP\n${'─'.repeat(54)}\n\nTITLE: ${r.listingTitle}\nCATEGORY: ${r.categoryMatch || d.category}\nLOCATION: ${d.location}${d.address ? '\nADDRESS: ' + d.address : ''}\nPRICE RANGE: ${r.priceRange || d.price_range}\nHOURS: ${r.hours || d.hours}\nTAGS: ${(r.tags || []).join(', ')}\n\nSHORT DESCRIPTION:\n${r.shortDescription}\n\nFULL DESCRIPTION:\n${r.fullDescription}\n\n${'─'.repeat(54)}\nRECOMMENDED PACKAGE: ${r.packageName}\n${'─'.repeat(54)}\n${r.packageReasoning}\n\nINCLUDES:\n${(r.packageIncludes || []).map(i => '  ✓ ' + i).join('\n')}\n\n${'─'.repeat(54)}\nGROWTH STRATEGY\n${'─'.repeat(54)}\n${r.growthStrategy}\n\n${'─'.repeat(54)}\nNEXT STEPS\n${'─'.repeat(54)}\n${(r.nextSteps || []).map((s,i) => `${i+1}. ${s.step}\n   ${s.detail}`).join('\n\n')}\n\n${'═'.repeat(54)}\nPaste into your Listeo / Dokan vendor dashboard.\nPura Network — pura.network`;
+  const blob = new Blob([text], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url;
+  a.download = `pura-${(d.name || 'vendor').replace(/\s+/g,'-').toLowerCase()}.txt`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+function startOver() {
+  document.getElementById('resultsPage').style.display = 'none';
+  document.getElementById('formPage').style.display = 'block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
